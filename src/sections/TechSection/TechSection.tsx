@@ -1,16 +1,18 @@
-import { memo, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { gsap, useGSAP } from '../../lib/gsap';
+import { useLanguage } from '../../i18n/languageContext';
 import './TechSection.css';
 
 const UPPER_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const LOWER_ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
 
-const EYEBROW_TEXT = 'TECNOLOGÍA AVANZADA';
-const TITLE_TEXT = 'Control total.';
-const DESCRIPTION_TEXT =
-  'Una experiencia de conducción más conectada, intuitiva y envolvente, con la última tecnología de McLaren.';
+const stripDiacritics = (ch: string) =>
+  ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export const TechSection = memo(function TechSection() {
+  const { language, t } = useLanguage();
+  const copy = t.tech;
+
   const sectionRef = useRef<HTMLElement>(null);
   const bgScrollRef = useRef<HTMLDivElement>(null);
   const contentScrollRef = useRef<HTMLDivElement>(null);
@@ -20,6 +22,32 @@ export const TechSection = memo(function TechSection() {
   const descLiveRef = useRef<HTMLSpanElement>(null);
   const descCaretRef = useRef<HTMLSpanElement>(null);
   const ctaWrapRef = useRef<HTMLDivElement>(null);
+
+  const revealedRef = useRef(false);
+  const copyRef = useRef(copy);
+  useEffect(() => {
+    copyRef.current = copy;
+  }, [copy]);
+
+  useEffect(() => {
+    if (!revealedRef.current) return;
+    const sectionEl = sectionRef.current;
+    const eyebrowLiveEl = eyebrowLiveRef.current;
+    const descLiveEl = descLiveRef.current;
+    const descCaretEl = descCaretRef.current;
+    if (!sectionEl || !eyebrowLiveEl || !descLiveEl) return;
+
+    const charEls = Array.from(
+      sectionEl.querySelectorAll<HTMLSpanElement>('.tech__char-live'),
+    );
+    charEls.forEach((el) => {
+      el.textContent = el.dataset.char ?? '';
+    });
+    gsap.set(charEls, { autoAlpha: 1 });
+    eyebrowLiveEl.textContent = copy.eyebrow;
+    descLiveEl.textContent = copy.description;
+    if (descCaretEl) gsap.set(descCaretEl, { autoAlpha: 0 });
+  }, [language, copy]);
 
   useGSAP(
     () => {
@@ -50,17 +78,21 @@ export const TechSection = memo(function TechSection() {
       );
 
       const restoreFinalText = () => {
-        charEls.forEach((el) => {
+        const latest = copyRef.current;
+        const currentCharEls = Array.from(
+          sectionEl.querySelectorAll<HTMLSpanElement>('.tech__char-live'),
+        );
+        currentCharEls.forEach((el) => {
           el.textContent = el.dataset.char ?? '';
         });
-        eyebrowLiveEl.textContent = EYEBROW_TEXT;
-        descLiveEl.textContent = DESCRIPTION_TEXT;
+        eyebrowLiveEl.textContent = latest.eyebrow;
+        descLiveEl.textContent = latest.description;
       };
 
       const mm = gsap.matchMedia();
 
-      // Static accessible final layout when reduced motion is preferred
       mm.add('(prefers-reduced-motion: reduce)', () => {
+        revealedRef.current = true;
         restoreFinalText();
         gsap.set(descCaretEl, { autoAlpha: 0 });
         gsap.set(
@@ -69,9 +101,7 @@ export const TechSection = memo(function TechSection() {
         );
       });
 
-      // Smooth cockpit depth parallax + Hero-style editorial choreography
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        // 1. Cockpit background & content parallax
         const scrollTl = gsap.timeline({
           scrollTrigger: {
             trigger: sectionEl,
@@ -95,7 +125,6 @@ export const TechSection = memo(function TechSection() {
             0,
           );
 
-        // 2. Editorial choreography (eyebrow typewriter -> H2 A-Z decode -> P typewriter -> fast CTA)
         gsap.set(eyebrowLineEl, { scaleX: 0, autoAlpha: 0 });
         gsap.set(charEls, { autoAlpha: 0 });
         gsap.set(descCaretEl, { autoAlpha: 0 });
@@ -110,25 +139,28 @@ export const TechSection = memo(function TechSection() {
             start: 'top 76%',
             once: true,
           },
+          onStart: () => {
+            revealedRef.current = true;
+          },
         });
 
-        // Eyebrow <p> typewriter + trailing hairline
         const eyebrowProxy = { count: 0 };
         editorialTl
           .to(
             eyebrowProxy,
             {
-              count: EYEBROW_TEXT.length,
+              count: 1,
               duration: 0.36,
               ease: 'none',
               onUpdate: () => {
-                eyebrowLiveEl.textContent = EYEBROW_TEXT.slice(
+                const txt = copyRef.current.eyebrow;
+                eyebrowLiveEl.textContent = txt.slice(
                   0,
-                  Math.round(eyebrowProxy.count),
+                  Math.round(eyebrowProxy.count * txt.length),
                 );
               },
               onComplete: () => {
-                eyebrowLiveEl.textContent = EYEBROW_TEXT;
+                eyebrowLiveEl.textContent = copyRef.current.eyebrow;
               },
             },
             0,
@@ -144,7 +176,6 @@ export const TechSection = memo(function TechSection() {
             0.24,
           );
 
-        // H2 letter-by-letter A -> Z decode
         const titleStartLabel = 'techTitleStart';
         editorialTl.addLabel(titleStartLabel, '>-0.08');
 
@@ -152,8 +183,9 @@ export const TechSection = memo(function TechSection() {
 
         charEls.forEach((charEl, index) => {
           const targetChar = charEl.dataset.char ?? '';
-          const upperIdx = UPPER_ALPHABET.indexOf(targetChar);
-          const lowerIdx = LOWER_ALPHABET.indexOf(targetChar);
+          const baseChar = stripDiacritics(targetChar);
+          const upperIdx = UPPER_ALPHABET.indexOf(baseChar);
+          const lowerIdx = LOWER_ALPHABET.indexOf(baseChar);
           const alphabet =
             upperIdx !== -1
               ? UPPER_ALPHABET
@@ -199,14 +231,13 @@ export const TechSection = memo(function TechSection() {
                 charEl.textContent = alphabet[idx];
               },
               onComplete: () => {
-                charEl.textContent = targetChar;
+                charEl.textContent = charEl.dataset.char ?? targetChar;
               },
             },
             `${titleStartLabel}+=${charDelay}`,
           );
         });
 
-        // Description <p> typewriter effect (zero CLS via hidden ghost)
         const descProxy = { count: 0 };
         editorialTl
           .set(
@@ -217,17 +248,18 @@ export const TechSection = memo(function TechSection() {
           .to(
             descProxy,
             {
-              count: DESCRIPTION_TEXT.length,
+              count: 1,
               duration: 1.05,
               ease: 'none',
               onUpdate: () => {
-                descLiveEl.textContent = DESCRIPTION_TEXT.slice(
+                const txt = copyRef.current.description;
+                descLiveEl.textContent = txt.slice(
                   0,
-                  Math.round(descProxy.count),
+                  Math.round(descProxy.count * txt.length),
                 );
               },
               onComplete: () => {
-                descLiveEl.textContent = DESCRIPTION_TEXT;
+                descLiveEl.textContent = copyRef.current.description;
               },
             },
             '<',
@@ -242,7 +274,6 @@ export const TechSection = memo(function TechSection() {
             '>0.08',
           );
 
-        // CTA fast entrance from left to right
         editorialTl.to(
           ctaWrapEl,
           {
@@ -269,13 +300,12 @@ export const TechSection = memo(function TechSection() {
       className="tech"
       aria-labelledby="tech-heading"
     >
-      {/* Full-Bleed Cockpit Background Stage */}
       <div className="tech-stage" aria-hidden="true">
         <div className="tech-stage__bleed">
           <div ref={bgScrollRef} className="tech-stage__plane">
             <img
               src="/section-tech/section-tech.webp"
-              alt="Interior del puesto de conducción del McLaren 750S con volante en Alcantara, cuadro digital y pantalla central"
+              alt={copy.imageAlt}
               width={3472}
               height={1184}
               loading="lazy"
@@ -285,20 +315,18 @@ export const TechSection = memo(function TechSection() {
           </div>
         </div>
 
-        {/* Seamless vertical transitions & left editorial contrast scrim */}
         <div className="tech-stage__vignette-top" />
         <div className="tech-stage__vignette-left" />
         <div className="tech-stage__vignette-bottom" />
       </div>
 
-      {/* Foreground Editorial Content Grid */}
       <div className="tech__inner">
         <div ref={contentScrollRef} className="tech__editorial">
-          <p className="tech__eyebrow" aria-label={EYEBROW_TEXT}>
+          <p className="tech__eyebrow" aria-label={copy.eyebrow}>
             <span className="tech__type-slot" aria-hidden="true">
-              <span className="tech__type-ghost">{EYEBROW_TEXT}</span>
+              <span className="tech__type-ghost">{copy.eyebrow}</span>
               <span ref={eyebrowLiveRef} className="tech__type-live">
-                {EYEBROW_TEXT}
+                {copy.eyebrow}
               </span>
             </span>
             <span
@@ -308,15 +336,21 @@ export const TechSection = memo(function TechSection() {
             />
           </p>
 
-          <h2 id="tech-heading" className="tech__title" aria-label={TITLE_TEXT}>
+          <h2 id="tech-heading" className="tech__title" aria-label={copy.title}>
             <span className="tech__title-line" aria-hidden="true">
-              {Array.from(TITLE_TEXT).map((ch, idx) =>
+              {Array.from(copy.title).map((ch, idx) =>
                 ch === ' ' ? (
-                  <span key={`tech-${idx}`} className="tech__char-space">
+                  <span
+                    key={`${language}-tech-${idx}`}
+                    className="tech__char-space"
+                  >
                     {' '}
                   </span>
                 ) : (
-                  <span key={`tech-${idx}`} className="tech__char-slot">
+                  <span
+                    key={`${language}-tech-${idx}`}
+                    className="tech__char-slot"
+                  >
                     <span className="tech__char-ghost">{ch}</span>
                     <span className="tech__char-live" data-char={ch}>
                       {ch}
@@ -327,14 +361,14 @@ export const TechSection = memo(function TechSection() {
             </span>
           </h2>
 
-          <p className="tech__description" aria-label={DESCRIPTION_TEXT}>
+          <p className="tech__description" aria-label={copy.description}>
             <span
               className="tech__type-slot tech__type-slot--block"
               aria-hidden="true"
             >
-              <span className="tech__type-ghost">{DESCRIPTION_TEXT}</span>
+              <span className="tech__type-ghost">{copy.description}</span>
               <span className="tech__type-live">
-                <span ref={descLiveRef}>{DESCRIPTION_TEXT}</span>
+                <span ref={descLiveRef}>{copy.description}</span>
                 <span ref={descCaretRef} className="tech__caret" />
               </span>
             </span>
@@ -342,7 +376,7 @@ export const TechSection = memo(function TechSection() {
 
           <div ref={ctaWrapRef} className="tech__cta-wrap">
             <a href="#galeria" className="pill-cta tech__cta">
-              Conocer la tecnología
+              {copy.cta}
             </a>
           </div>
         </div>

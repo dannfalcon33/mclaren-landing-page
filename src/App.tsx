@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollTrigger } from './lib/gsap';
 import { installMediaProtection } from './lib/security';
+import { LanguageProvider } from './i18n/LanguageProvider';
 import { Navbar } from './components/Navbar/Navbar';
 import { BookingModal } from './components/BookingModal/BookingModal';
 import { HeroSection } from './sections/HeroSection/HeroSection';
@@ -27,7 +28,7 @@ function resolveRoute(pathname: string): AppRoute {
   return 'home';
 }
 
-export function App() {
+function AppRouter() {
   const [route, setRoute] = useState<AppRoute>(() =>
     typeof window !== 'undefined'
       ? resolveRoute(window.location.pathname)
@@ -168,6 +169,14 @@ export function App() {
         onSubmitSuccess={handleBookingSuccess}
       />
     </>
+  );
+}
+
+export function App() {
+  return (
+    <LanguageProvider>
+      <AppRouter />
+    </LanguageProvider>
   );
 }
 

@@ -1,5 +1,6 @@
-import { memo, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { gsap, useGSAP } from '../../lib/gsap';
+import { useLanguage } from '../../i18n/languageContext';
 import './DealershipSection.css';
 
 interface DealershipSectionProps {
@@ -9,14 +10,15 @@ interface DealershipSectionProps {
 const UPPER_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const LOWER_ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
 
-const EYEBROW_TEXT = 'EN NUESTRO CONCESIONARIO';
-const TITLE_LINES = ['Vive la', 'experiencia', 'McLaren.'] as const;
-const DESCRIPTION_TEXT =
-  'Visítanos y descubre el 750S en persona. Nuestro equipo está listo para brindarte una experiencia de compra única.';
+const stripDiacritics = (ch: string) =>
+  ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export const DealershipSection = memo(function DealershipSection({
   onOpenAppointment,
 }: DealershipSectionProps) {
+  const { language, t } = useLanguage();
+  const copy = t.dealership;
+
   const sectionRef = useRef<HTMLElement>(null);
   const showroomScrollRef = useRef<HTMLDivElement>(null);
   const reflexLayerRef = useRef<HTMLDivElement>(null);
@@ -28,6 +30,32 @@ export const DealershipSection = memo(function DealershipSection({
   const descLiveRef = useRef<HTMLSpanElement>(null);
   const descCaretRef = useRef<HTMLSpanElement>(null);
   const ctaWrapRef = useRef<HTMLDivElement>(null);
+
+  const revealedRef = useRef(false);
+  const copyRef = useRef(copy);
+  useEffect(() => {
+    copyRef.current = copy;
+  }, [copy]);
+
+  useEffect(() => {
+    if (!revealedRef.current) return;
+    const sectionEl = sectionRef.current;
+    const eyebrowLiveEl = eyebrowLiveRef.current;
+    const descLiveEl = descLiveRef.current;
+    const descCaretEl = descCaretRef.current;
+    if (!sectionEl || !eyebrowLiveEl || !descLiveEl) return;
+
+    const charEls = Array.from(
+      sectionEl.querySelectorAll<HTMLSpanElement>('.dealership__char-live'),
+    );
+    charEls.forEach((el) => {
+      el.textContent = el.dataset.char ?? '';
+    });
+    gsap.set(charEls, { autoAlpha: 1 });
+    eyebrowLiveEl.textContent = copy.eyebrow;
+    descLiveEl.textContent = copy.description;
+    if (descCaretEl) gsap.set(descCaretEl, { autoAlpha: 0 });
+  }, [language, copy]);
 
   useGSAP(
     () => {
@@ -62,17 +90,21 @@ export const DealershipSection = memo(function DealershipSection({
       );
 
       const restoreFinalText = () => {
-        charEls.forEach((el) => {
+        const latest = copyRef.current;
+        const currentCharEls = Array.from(
+          sectionEl.querySelectorAll<HTMLSpanElement>('.dealership__char-live'),
+        );
+        currentCharEls.forEach((el) => {
           el.textContent = el.dataset.char ?? '';
         });
-        eyebrowLiveEl.textContent = EYEBROW_TEXT;
-        descLiveEl.textContent = DESCRIPTION_TEXT;
+        eyebrowLiveEl.textContent = latest.eyebrow;
+        descLiveEl.textContent = latest.description;
       };
 
       const mm = gsap.matchMedia();
 
-      // Static accessible final layout when reduced motion is preferred
       mm.add('(prefers-reduced-motion: reduce)', () => {
+        revealedRef.current = true;
         restoreFinalText();
         gsap.set(reflexEl, { opacity: 0.92 });
         gsap.set(shadowEl, { opacity: 0.45 });
@@ -83,9 +115,7 @@ export const DealershipSection = memo(function DealershipSection({
         );
       });
 
-      // 2.5D ScrollTrigger parallax + Hero-style editorial choreography
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        // 1. Synchronized showroom + wet reflection + shadow scroll depth
         const scrollTl = gsap.timeline({
           scrollTrigger: {
             trigger: sectionEl,
@@ -121,7 +151,6 @@ export const DealershipSection = memo(function DealershipSection({
             0,
           );
 
-        // 2. Editorial choreography (eyebrow typewriter -> H2 A-Z decode -> P typewriter -> fast CTA)
         gsap.set(eyebrowLineEl, { scaleX: 0, autoAlpha: 0 });
         gsap.set(charEls, { autoAlpha: 0 });
         gsap.set(descCaretEl, { autoAlpha: 0 });
@@ -136,25 +165,28 @@ export const DealershipSection = memo(function DealershipSection({
             start: 'top 76%',
             once: true,
           },
+          onStart: () => {
+            revealedRef.current = true;
+          },
         });
 
-        // Eyebrow <p> typewriter + trailing hairline
         const eyebrowProxy = { count: 0 };
         editorialTl
           .to(
             eyebrowProxy,
             {
-              count: EYEBROW_TEXT.length,
+              count: 1,
               duration: 0.38,
               ease: 'none',
               onUpdate: () => {
-                eyebrowLiveEl.textContent = EYEBROW_TEXT.slice(
+                const txt = copyRef.current.eyebrow;
+                eyebrowLiveEl.textContent = txt.slice(
                   0,
-                  Math.round(eyebrowProxy.count),
+                  Math.round(eyebrowProxy.count * txt.length),
                 );
               },
               onComplete: () => {
-                eyebrowLiveEl.textContent = EYEBROW_TEXT;
+                eyebrowLiveEl.textContent = copyRef.current.eyebrow;
               },
             },
             0,
@@ -170,7 +202,6 @@ export const DealershipSection = memo(function DealershipSection({
             0.26,
           );
 
-        // H2 letter-by-letter A -> Z decode
         const titleStartLabel = 'dealershipTitleStart';
         editorialTl.addLabel(titleStartLabel, '>-0.08');
 
@@ -178,8 +209,9 @@ export const DealershipSection = memo(function DealershipSection({
 
         charEls.forEach((charEl, index) => {
           const targetChar = charEl.dataset.char ?? '';
-          const upperIdx = UPPER_ALPHABET.indexOf(targetChar);
-          const lowerIdx = LOWER_ALPHABET.indexOf(targetChar);
+          const baseChar = stripDiacritics(targetChar);
+          const upperIdx = UPPER_ALPHABET.indexOf(baseChar);
+          const lowerIdx = LOWER_ALPHABET.indexOf(baseChar);
           const alphabet =
             upperIdx !== -1
               ? UPPER_ALPHABET
@@ -225,14 +257,13 @@ export const DealershipSection = memo(function DealershipSection({
                 charEl.textContent = alphabet[idx];
               },
               onComplete: () => {
-                charEl.textContent = targetChar;
+                charEl.textContent = charEl.dataset.char ?? targetChar;
               },
             },
             `${titleStartLabel}+=${charDelay}`,
           );
         });
 
-        // Description <p> typewriter effect (zero CLS via hidden ghost)
         const descProxy = { count: 0 };
         editorialTl
           .set(
@@ -243,17 +274,18 @@ export const DealershipSection = memo(function DealershipSection({
           .to(
             descProxy,
             {
-              count: DESCRIPTION_TEXT.length,
+              count: 1,
               duration: 1.05,
               ease: 'none',
               onUpdate: () => {
-                descLiveEl.textContent = DESCRIPTION_TEXT.slice(
+                const txt = copyRef.current.description;
+                descLiveEl.textContent = txt.slice(
                   0,
-                  Math.round(descProxy.count),
+                  Math.round(descProxy.count * txt.length),
                 );
               },
               onComplete: () => {
-                descLiveEl.textContent = DESCRIPTION_TEXT;
+                descLiveEl.textContent = copyRef.current.description;
               },
             },
             '<',
@@ -268,7 +300,6 @@ export const DealershipSection = memo(function DealershipSection({
             '>0.08',
           );
 
-        // CTA fast entrance from left to right
         editorialTl.to(
           ctaWrapEl,
           {
@@ -295,7 +326,6 @@ export const DealershipSection = memo(function DealershipSection({
       className="dealership"
       aria-labelledby="dealership-heading"
     >
-      {/* 2.5D Multi-Layer Twilight Showroom Stage (3573×1152) */}
       <div className="dealership-stage" aria-hidden="true">
         <div className="dealership-stage__bleed">
           <div
@@ -305,7 +335,7 @@ export const DealershipSection = memo(function DealershipSection({
             <div className="dealership-layer__sub dealership-layer--original">
               <img
                 src="/section-concesionario/section-concecionario-mask-original.webp"
-                alt="Concesionario oficial McLaren iluminado al atardecer con superdeportivos en exhibición"
+                alt={copy.imageAlt}
                 width={3573}
                 height={1152}
                 loading="lazy"
@@ -346,20 +376,18 @@ export const DealershipSection = memo(function DealershipSection({
           </div>
         </div>
 
-        {/* Seamless dark edge transitions & right editorial contrast scrim */}
         <div className="dealership-stage__vignette-top" />
         <div className="dealership-stage__vignette-right" />
         <div className="dealership-stage__vignette-bottom" />
       </div>
 
-      {/* Foreground Editorial Content Grid */}
       <div className="dealership__inner">
         <div ref={contentScrollRef} className="dealership__editorial">
-          <p className="dealership__eyebrow" aria-label={EYEBROW_TEXT}>
+          <p className="dealership__eyebrow" aria-label={copy.eyebrow}>
             <span className="dealership__type-slot" aria-hidden="true">
-              <span className="dealership__type-ghost">{EYEBROW_TEXT}</span>
+              <span className="dealership__type-ghost">{copy.eyebrow}</span>
               <span ref={eyebrowLiveRef} className="dealership__type-live">
-                {EYEBROW_TEXT}
+                {copy.eyebrow}
               </span>
             </span>
             <span
@@ -372,19 +400,22 @@ export const DealershipSection = memo(function DealershipSection({
           <h2
             id="dealership-heading"
             className="dealership__title"
-            aria-label="Vive la experiencia McLaren."
+            aria-label={copy.titleAria}
           >
-            {TITLE_LINES.map((line) => (
+            {copy.titleLines.map((line) => (
               <span
-                key={line}
+                key={`${language}-${line}`}
                 className="dealership__title-line"
                 aria-hidden="true"
               >
                 {line.split(' ').map((word, wordIdx, words) => (
-                  <span key={`${line}-${wordIdx}`} className="dealership__word">
+                  <span
+                    key={`${language}-${line}-${wordIdx}`}
+                    className="dealership__word"
+                  >
                     {Array.from(word).map((ch, chIdx) => (
                       <span
-                        key={`${line}-${wordIdx}-${chIdx}`}
+                        key={`${language}-${line}-${wordIdx}-${chIdx}`}
                         className="dealership__char-slot"
                       >
                         <span className="dealership__char-ghost">{ch}</span>
@@ -402,14 +433,14 @@ export const DealershipSection = memo(function DealershipSection({
             ))}
           </h2>
 
-          <p className="dealership__description" aria-label={DESCRIPTION_TEXT}>
+          <p className="dealership__description" aria-label={copy.description}>
             <span
               className="dealership__type-slot dealership__type-slot--block"
               aria-hidden="true"
             >
-              <span className="dealership__type-ghost">{DESCRIPTION_TEXT}</span>
+              <span className="dealership__type-ghost">{copy.description}</span>
               <span className="dealership__type-live">
-                <span ref={descLiveRef}>{DESCRIPTION_TEXT}</span>
+                <span ref={descLiveRef}>{copy.description}</span>
                 <span ref={descCaretRef} className="dealership__caret" />
               </span>
             </span>
@@ -421,7 +452,7 @@ export const DealershipSection = memo(function DealershipSection({
               className="pill-cta dealership__cta"
               onClick={onOpenAppointment}
             >
-              Agendar una cita
+              {copy.cta}
             </button>
           </div>
         </div>

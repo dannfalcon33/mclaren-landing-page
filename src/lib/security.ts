@@ -3,7 +3,7 @@
  * (blocks context menu on media containers, media drag-to-save, and Ctrl/Cmd+S/U).
  */
 const MEDIA_CONTAINER_SELECTOR =
-  'img, video, .hero-stage, .design-stage, .tech-stage, .dealership-stage, .finale-stage, .gallery-carousel__stage, .gallery-modal__figure, .gallery-modal__thumb';
+  'img, video, .hero-stage, .design-stage, .tech-stage, .gallery-bg-stage, .dealership-stage, .finale-stage';
 
 export function installMediaProtection(): () => void {
   const handleContextMenu = (event: MouseEvent) => {

@@ -1,21 +1,28 @@
 .booking-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(92vw, 38rem);
   max-width: 38rem;
   max-height: 92svh;
   padding: 0;
-  border: 1px solid rgba(255, 106, 0, 0.28);
-  border-radius: 1rem;
+  border: 3px solid rgba(255, 152, 74, 0.82);
+  border-radius: 1.15rem;
   background:
     radial-gradient(
-      ellipse 80% 45% at 50% 0%,
-      rgba(255, 106, 0, 0.12) 0%,
-      transparent 72%
-    ),
-    linear-gradient(180deg, #120c09 0%, #070606 100%);
+      ellipse 78% 48% at 50% 50%,
+      rgba(255, 132, 46, 0.14) 0%,
+      rgba(14, 10, 8, 0.62) 64%,
+      rgba(8, 6, 6, 0.72) 100%
+    );
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
   color: var(--color-ivory);
+  overflow: hidden;
   box-shadow:
-    0 32px 96px rgba(0, 0, 0, 0.88),
-    0 0 60px rgba(255, 106, 0, 0.14);
+    0 32px 96px rgba(0, 0, 0, 0.84),
+    0 0 42px rgba(255, 144, 62, 0.24),
+    inset 0 1px 0 rgba(255, 196, 140, 0.22);
 }
 
 .booking-modal[open] {
@@ -30,16 +37,37 @@
 .booking-modal::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(4, 3, 3, 0.86);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(4, 3, 3, 0.74);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Centered McLaren Emblem behind glassmorphism surface */
+.booking-modal__bg-emblem {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.booking-modal__bg-svg {
+  width: min(76%, 24rem);
+  height: auto;
+  opacity: 0.16;
+  filter: drop-shadow(0 0 32px rgba(255, 138, 46, 0.55));
 }
 
 .booking-modal__surface {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 1.4rem;
   padding: clamp(1.35rem, 3vw, 2rem);
+  overflow-y: auto;
 }
 
 .booking-modal__header {
@@ -146,9 +174,11 @@
 .booking-field__input {
   width: 100%;
   padding: 0.7rem 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 174, 112, 0.24);
   border-radius: 0.55rem;
-  background-color: rgba(8, 7, 7, 0.85);
+  background-color: rgba(8, 6, 6, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--color-ivory);
   font-family: var(--font-body);
   font-size: var(--text-sm);

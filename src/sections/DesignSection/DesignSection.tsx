@@ -1,16 +1,18 @@
-import { memo, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { gsap, useGSAP } from '../../lib/gsap';
+import { useLanguage } from '../../i18n/languageContext';
 import './DesignSection.css';
 
 const UPPER_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const LOWER_ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
 
-const EYEBROW_TEXT = 'DISEÑO ICÓNICO';
-const TITLE_LINES = ['Forma que', 'impulsa.'] as const;
-const DESCRIPTION_TEXT =
-  'Cada curva del 750S está diseñada para maximizar el flujo de aire, reducir el peso y llevar el rendimiento al siguiente nivel.';
+const stripDiacritics = (ch: string) =>
+  ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export const DesignSection = memo(function DesignSection() {
+  const { language, t } = useLanguage();
+  const copy = t.design;
+
   const sectionRef = useRef<HTMLElement>(null);
   const bgScrollRef = useRef<HTMLDivElement>(null);
   const smokeScrollRef = useRef<HTMLDivElement>(null);
@@ -22,6 +24,33 @@ export const DesignSection = memo(function DesignSection() {
   const descLiveRef = useRef<HTMLSpanElement>(null);
   const descCaretRef = useRef<HTMLSpanElement>(null);
   const ctaWrapRef = useRef<HTMLDivElement>(null);
+
+  const revealedRef = useRef(false);
+  const copyRef = useRef(copy);
+  useEffect(() => {
+    copyRef.current = copy;
+  }, [copy]);
+
+  // Sync text cleanly when toggling language after section has already revealed
+  useEffect(() => {
+    if (!revealedRef.current) return;
+    const sectionEl = sectionRef.current;
+    const eyebrowLiveEl = eyebrowLiveRef.current;
+    const descLiveEl = descLiveRef.current;
+    const descCaretEl = descCaretRef.current;
+    if (!sectionEl || !eyebrowLiveEl || !descLiveEl) return;
+
+    const charEls = Array.from(
+      sectionEl.querySelectorAll<HTMLSpanElement>('.design__char-live'),
+    );
+    charEls.forEach((el) => {
+      el.textContent = el.dataset.char ?? '';
+    });
+    gsap.set(charEls, { autoAlpha: 1 });
+    eyebrowLiveEl.textContent = copy.eyebrow;
+    descLiveEl.textContent = copy.description;
+    if (descCaretEl) gsap.set(descCaretEl, { autoAlpha: 0 });
+  }, [language, copy]);
 
   useGSAP(
     () => {
@@ -56,28 +85,38 @@ export const DesignSection = memo(function DesignSection() {
       );
 
       const restoreFinalText = () => {
-        charEls.forEach((el) => {
+        const latest = copyRef.current;
+        const currentCharEls = Array.from(
+          sectionEl.querySelectorAll<HTMLSpanElement>('.design__char-live'),
+        );
+        currentCharEls.forEach((el) => {
           el.textContent = el.dataset.char ?? '';
         });
-        eyebrowLiveEl.textContent = EYEBROW_TEXT;
-        descLiveEl.textContent = DESCRIPTION_TEXT;
+        eyebrowLiveEl.textContent = latest.eyebrow;
+        descLiveEl.textContent = latest.description;
       };
 
       const mm = gsap.matchMedia();
 
-      // Static accessible final layout when reduced motion is preferred
       mm.add('(prefers-reduced-motion: reduce)', () => {
+        revealedRef.current = true;
         restoreFinalText();
         gsap.set(descCaretEl, { autoAlpha: 0 });
         gsap.set(
-          [bgEl, smokeEl, vehicleEl, contentEl, eyebrowLineEl, charEls, ctaWrapEl],
+          [
+            bgEl,
+            smokeEl,
+            vehicleEl,
+            contentEl,
+            eyebrowLineEl,
+            charEls,
+            ctaWrapEl,
+          ],
           { autoAlpha: 1, clearProps: 'transform' },
         );
       });
 
-      // Full 2.5D ScrollTrigger parallax + Hero-style editorial choreography
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        // 1. Scroll-scrubbed 2.5D depth across all 4 studio layers
         const scrollTl = gsap.timeline({
           scrollTrigger: {
             trigger: sectionEl,
@@ -113,7 +152,6 @@ export const DesignSection = memo(function DesignSection() {
             0,
           );
 
-        // 2. Editorial choreography (eyebrow typewriter -> H2 A-Z decode -> P typewriter -> fast CTA)
         gsap.set(eyebrowLineEl, { scaleX: 0, autoAlpha: 0 });
         gsap.set(charEls, { autoAlpha: 0 });
         gsap.set(descCaretEl, { autoAlpha: 0 });
@@ -128,25 +166,28 @@ export const DesignSection = memo(function DesignSection() {
             start: 'top 72%',
             once: true,
           },
+          onStart: () => {
+            revealedRef.current = true;
+          },
         });
 
-        // Eyebrow <p> typewriter + trailing hairline
         const eyebrowProxy = { count: 0 };
         editorialTl
           .to(
             eyebrowProxy,
             {
-              count: EYEBROW_TEXT.length,
+              count: 1,
               duration: 0.34,
               ease: 'none',
               onUpdate: () => {
-                eyebrowLiveEl.textContent = EYEBROW_TEXT.slice(
+                const txt = copyRef.current.eyebrow;
+                eyebrowLiveEl.textContent = txt.slice(
                   0,
-                  Math.round(eyebrowProxy.count),
+                  Math.round(eyebrowProxy.count * txt.length),
                 );
               },
               onComplete: () => {
-                eyebrowLiveEl.textContent = EYEBROW_TEXT;
+                eyebrowLiveEl.textContent = copyRef.current.eyebrow;
               },
             },
             0,
@@ -162,7 +203,6 @@ export const DesignSection = memo(function DesignSection() {
             0.22,
           );
 
-        // H2 letter-by-letter A -> Z decode
         const titleStartLabel = 'designTitleStart';
         editorialTl.addLabel(titleStartLabel, '>-0.08');
 
@@ -170,8 +210,9 @@ export const DesignSection = memo(function DesignSection() {
 
         charEls.forEach((charEl, index) => {
           const targetChar = charEl.dataset.char ?? '';
-          const upperIdx = UPPER_ALPHABET.indexOf(targetChar);
-          const lowerIdx = LOWER_ALPHABET.indexOf(targetChar);
+          const baseChar = stripDiacritics(targetChar);
+          const upperIdx = UPPER_ALPHABET.indexOf(baseChar);
+          const lowerIdx = LOWER_ALPHABET.indexOf(baseChar);
           const alphabet =
             upperIdx !== -1
               ? UPPER_ALPHABET
@@ -217,14 +258,13 @@ export const DesignSection = memo(function DesignSection() {
                 charEl.textContent = alphabet[idx];
               },
               onComplete: () => {
-                charEl.textContent = targetChar;
+                charEl.textContent = charEl.dataset.char ?? targetChar;
               },
             },
             `${titleStartLabel}+=${charDelay}`,
           );
         });
 
-        // Description <p> typewriter effect (zero CLS via hidden ghost)
         const descProxy = { count: 0 };
         editorialTl
           .set(
@@ -235,17 +275,18 @@ export const DesignSection = memo(function DesignSection() {
           .to(
             descProxy,
             {
-              count: DESCRIPTION_TEXT.length,
+              count: 1,
               duration: 1.1,
               ease: 'none',
               onUpdate: () => {
-                descLiveEl.textContent = DESCRIPTION_TEXT.slice(
+                const txt = copyRef.current.description;
+                descLiveEl.textContent = txt.slice(
                   0,
-                  Math.round(descProxy.count),
+                  Math.round(descProxy.count * txt.length),
                 );
               },
               onComplete: () => {
-                descLiveEl.textContent = DESCRIPTION_TEXT;
+                descLiveEl.textContent = copyRef.current.description;
               },
             },
             '<',
@@ -260,7 +301,6 @@ export const DesignSection = memo(function DesignSection() {
             '>0.08',
           );
 
-        // CTA fast entrance from left to right
         editorialTl.to(
           ctaWrapEl,
           {
@@ -287,10 +327,8 @@ export const DesignSection = memo(function DesignSection() {
       className="design"
       aria-labelledby="design-heading"
     >
-      {/* 2.5D Multi-Layer Wind-Tunnel Visual Stage */}
       <div className="design-stage" aria-hidden="true">
         <div className="design-stage__bleed">
-          {/* Layer 1: Dark architectural hangar & diagonal orange beam */}
           <div ref={bgScrollRef} className="design-layer design-layer--bg">
             <img
               src="/section-diseno/section-scroll-background.webp"
@@ -303,7 +341,6 @@ export const DesignSection = memo(function DesignSection() {
             />
           </div>
 
-          {/* Layer 2: Aerodynamic airflow smoke & ground shadow */}
           <div
             ref={smokeScrollRef}
             className="design-layer design-layer--smoke"
@@ -319,7 +356,6 @@ export const DesignSection = memo(function DesignSection() {
             />
           </div>
 
-          {/* Layers 3–4: Synchronized McLaren 750S front nose + wet floor reflection */}
           <div
             ref={vehicleScrollRef}
             className="design-layer design-layer--vehicle"
@@ -339,7 +375,7 @@ export const DesignSection = memo(function DesignSection() {
             <div className="design-layer__sub design-layer--car">
               <img
                 src="/section-diseno/section-scroll-car.webp"
-                alt="Detalle aerodinámico frontal del McLaren 750S en naranja papaya"
+                alt={copy.carAlt}
                 width={3208}
                 height={1280}
                 loading="lazy"
@@ -350,20 +386,18 @@ export const DesignSection = memo(function DesignSection() {
           </div>
         </div>
 
-        {/* Seamless dark transitions & right-column contrast fade */}
         <div className="design-stage__vignette-top" />
         <div className="design-stage__vignette-right" />
         <div className="design-stage__vignette-bottom" />
       </div>
 
-      {/* Foreground Editorial Content Grid */}
       <div className="design__inner">
         <div ref={contentScrollRef} className="design__editorial">
-          <p className="design__eyebrow" aria-label={EYEBROW_TEXT}>
+          <p className="design__eyebrow" aria-label={copy.eyebrow}>
             <span className="design__type-slot" aria-hidden="true">
-              <span className="design__type-ghost">{EYEBROW_TEXT}</span>
+              <span className="design__type-ghost">{copy.eyebrow}</span>
               <span ref={eyebrowLiveRef} className="design__type-live">
-                {EYEBROW_TEXT}
+                {copy.eyebrow}
               </span>
             </span>
             <span
@@ -376,21 +410,25 @@ export const DesignSection = memo(function DesignSection() {
           <h2
             id="design-heading"
             className="design__title"
-            aria-label="Forma que impulsa."
+            aria-label={copy.titleAria}
           >
-            {TITLE_LINES.map((line) => (
-              <span key={line} className="design__title-line" aria-hidden="true">
+            {copy.titleLines.map((line) => (
+              <span
+                key={`${language}-${line}`}
+                className="design__title-line"
+                aria-hidden="true"
+              >
                 {Array.from(line).map((ch, idx) =>
                   ch === ' ' ? (
                     <span
-                      key={`${line}-${idx}`}
+                      key={`${language}-${line}-${idx}`}
                       className="design__char-space"
                     >
                       {' '}
                     </span>
                   ) : (
                     <span
-                      key={`${line}-${idx}`}
+                      key={`${language}-${line}-${idx}`}
                       className="design__char-slot"
                     >
                       <span className="design__char-ghost">{ch}</span>
@@ -404,14 +442,14 @@ export const DesignSection = memo(function DesignSection() {
             ))}
           </h2>
 
-          <p className="design__description" aria-label={DESCRIPTION_TEXT}>
+          <p className="design__description" aria-label={copy.description}>
             <span
               className="design__type-slot design__type-slot--block"
               aria-hidden="true"
             >
-              <span className="design__type-ghost">{DESCRIPTION_TEXT}</span>
+              <span className="design__type-ghost">{copy.description}</span>
               <span className="design__type-live">
-                <span ref={descLiveRef}>{DESCRIPTION_TEXT}</span>
+                <span ref={descLiveRef}>{copy.description}</span>
                 <span ref={descCaretRef} className="design__caret" />
               </span>
             </span>
@@ -419,7 +457,7 @@ export const DesignSection = memo(function DesignSection() {
 
           <div ref={ctaWrapRef} className="design__cta-wrap">
             <a href="#tecnologia" className="pill-cta design__cta">
-              Explorar diseño
+              {copy.cta}
             </a>
           </div>
         </div>

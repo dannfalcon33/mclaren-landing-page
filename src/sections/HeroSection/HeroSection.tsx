@@ -1,53 +1,38 @@
 import { memo, useEffect, useRef } from 'react';
 import { gsap, ScrollTrigger, useGSAP } from '../../lib/gsap';
+import { useLanguage } from '../../i18n/languageContext';
 import './HeroSection.css';
 
-interface HeroMetric {
-  readonly value: string;
-  readonly unit: string;
-  readonly label: string;
-}
-
-interface TitleLine {
-  readonly text: string;
-  readonly accent?: boolean;
-}
-
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const EYEBROW_TEXT = '750S';
-const DESCRIPTION_TEXT =
-  'El McLaren 750S redefine el rendimiento, con una combinación perfecta de potencia, ligereza y diseño de vanguardia.';
 
-const TITLE_LINES: readonly TitleLine[] = [
-  { text: 'LIGHTER.' },
-  { text: 'FASTER.' },
-  { text: 'MORE EXHILARATING.', accent: true },
-];
-
-const HERO_METRICS: readonly HeroMetric[] = [
-  { value: '750', unit: 'PS', label: 'MAX POWER' },
-  { value: '2.8', unit: 's', label: '0–100 km/h' },
-  { value: '332', unit: 'km/h', label: 'TOP SPEED' },
-];
+const stripDiacritics = (ch: string) =>
+  ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export const HeroSection = memo(function HeroSection() {
+  const { language, t } = useLanguage();
+  const heroCopy = t.hero;
+
   const sectionRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Separated compositor planes so entrance and scroll never collide
   const curtainRef = useRef<HTMLDivElement>(null);
   const videoScrollRef = useRef<HTMLDivElement>(null);
   const videoIntroRef = useRef<HTMLDivElement>(null);
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const footerScrollRef = useRef<HTMLDivElement>(null);
 
-  // Typewriter & cursor refs
   const eyebrowLineRef = useRef<HTMLSpanElement>(null);
   const eyebrowLiveRef = useRef<HTMLSpanElement>(null);
   const descriptionLiveRef = useRef<HTMLSpanElement>(null);
   const descriptionCaretRef = useRef<HTMLSpanElement>(null);
   const ctaWrapRef = useRef<HTMLDivElement>(null);
   const scrollDotRef = useRef<HTMLSpanElement>(null);
+
+  const introCompletedRef = useRef(false);
+  const copyRef = useRef(heroCopy);
+  useEffect(() => {
+    copyRef.current = heroCopy;
+  }, [heroCopy]);
 
   useEffect(() => {
     const videoEl = videoRef.current;
@@ -57,6 +42,30 @@ export const HeroSection = memo(function HeroSection() {
       videoEl.pause();
     }
   }, []);
+
+  // Immediately sync live text & visibility when switching language after intro
+  useEffect(() => {
+    if (!introCompletedRef.current) return;
+    const sectionEl = sectionRef.current;
+    const eyebrowLiveEl = eyebrowLiveRef.current;
+    const descLiveEl = descriptionLiveRef.current;
+    const descCaretEl = descriptionCaretRef.current;
+
+    if (!sectionEl || !eyebrowLiveEl || !descLiveEl) return;
+
+    const charEls = Array.from(
+      sectionEl.querySelectorAll<HTMLSpanElement>('.hero__char-live'),
+    );
+    charEls.forEach((el) => {
+      el.textContent = el.dataset.char ?? '';
+    });
+    gsap.set(charEls, { autoAlpha: 1 });
+    eyebrowLiveEl.textContent = heroCopy.eyebrow;
+    descLiveEl.textContent = heroCopy.description;
+    if (descCaretEl) {
+      gsap.set(descCaretEl, { autoAlpha: 0 });
+    }
+  }, [language, heroCopy]);
 
   useGSAP(
     () => {
@@ -94,17 +103,21 @@ export const HeroSection = memo(function HeroSection() {
       );
 
       const restoreFinalText = () => {
-        charEls.forEach((el) => {
+        const latest = copyRef.current;
+        const currentCharEls = Array.from(
+          sectionEl.querySelectorAll<HTMLSpanElement>('.hero__char-live'),
+        );
+        currentCharEls.forEach((el) => {
           el.textContent = el.dataset.char ?? '';
         });
-        eyebrowLiveEl.textContent = EYEBROW_TEXT;
-        descLiveEl.textContent = DESCRIPTION_TEXT;
+        eyebrowLiveEl.textContent = latest.eyebrow;
+        descLiveEl.textContent = latest.description;
       };
 
       const mm = gsap.matchMedia();
 
-      // Accessible static final layout when reduced motion is preferred
       mm.add('(prefers-reduced-motion: reduce)', () => {
+        introCompletedRef.current = true;
         restoreFinalText();
         gsap.set(curtainEl, { autoAlpha: 0 });
         gsap.set(descCaretEl, { autoAlpha: 0 });
@@ -120,9 +133,7 @@ export const HeroSection = memo(function HeroSection() {
         );
       });
 
-      // Full 5-stage launch choreography when motion is enabled
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        // Initial pre-animation states
         gsap.set(curtainEl, { opacity: 1 });
         gsap.set(videoIntro, { scale: 1.05 });
         gsap.set(eyebrowLineEl, { scaleX: 0, autoAlpha: 0 });
@@ -134,7 +145,11 @@ export const HeroSection = memo(function HeroSection() {
         eyebrowLiveEl.textContent = '';
         descLiveEl.textContent = '';
 
-        const introTl = gsap.timeline();
+        const introTl = gsap.timeline({
+          onComplete: () => {
+            introCompletedRef.current = true;
+          },
+        });
 
         // STAGE 1: Background fades from pure dark obsidian to illuminated scene
         introTl
@@ -157,8 +172,7 @@ export const HeroSection = memo(function HeroSection() {
             0,
           );
 
-        // STAGE 3A (follows Navbar's Stage 2 header + <hr> draw at ~1.55s):
-        // Eyebrow <p> types quickly + Title decodes letter-by-letter A -> Z
+        // STAGE 3A (follows Navbar's Stage 2 header + <hr> draw at ~1.55s)
         const eyebrowProxy = { count: 0 };
         introTl
           .to(
@@ -174,11 +188,11 @@ export const HeroSection = memo(function HeroSection() {
           .to(
             eyebrowProxy,
             {
-              count: EYEBROW_TEXT.length,
+              count: copyRef.current.eyebrow.length,
               duration: 0.24,
               ease: 'none',
               onUpdate: () => {
-                eyebrowLiveEl.textContent = EYEBROW_TEXT.slice(
+                eyebrowLiveEl.textContent = copyRef.current.eyebrow.slice(
                   0,
                   Math.round(eyebrowProxy.count),
                 );
@@ -194,7 +208,8 @@ export const HeroSection = memo(function HeroSection() {
 
         charEls.forEach((charEl, index) => {
           const targetChar = charEl.dataset.char ?? '';
-          const targetIdx = ALPHABET.indexOf(targetChar);
+          const baseChar = stripDiacritics(targetChar);
+          const targetIdx = ALPHABET.indexOf(baseChar);
           const charDelay = index * 0.028;
 
           if (targetIdx === -1) {
@@ -214,7 +229,6 @@ export const HeroSection = memo(function HeroSection() {
             return;
           }
 
-          // Cycle sequentially A -> B -> C -> ... -> targetChar
           const charProxy = { step: 0 };
           const cycleDuration = Math.min(0.42, 0.16 + targetIdx * 0.011);
           maxTitleSpan = Math.max(maxTitleSpan, charDelay + cycleDuration);
@@ -241,24 +255,28 @@ export const HeroSection = memo(function HeroSection() {
           );
         });
 
-        // STAGE 3B: Description <p> typewriter effect (zero CLS via hidden ghost)
+        // STAGE 3B: Description <p> typewriter effect
         const descProxy = { count: 0 };
         introTl
-          .set(descCaretEl, { autoAlpha: 1 }, `${titleStartLabel}+=${maxTitleSpan + 0.04}`)
+          .set(
+            descCaretEl,
+            { autoAlpha: 1 },
+            `${titleStartLabel}+=${maxTitleSpan + 0.04}`,
+          )
           .to(
             descProxy,
             {
-              count: DESCRIPTION_TEXT.length,
+              count: copyRef.current.description.length,
               duration: 1.15,
               ease: 'none',
               onUpdate: () => {
-                descLiveEl.textContent = DESCRIPTION_TEXT.slice(
+                descLiveEl.textContent = copyRef.current.description.slice(
                   0,
                   Math.round(descProxy.count),
                 );
               },
               onComplete: () => {
-                descLiveEl.textContent = DESCRIPTION_TEXT;
+                descLiveEl.textContent = copyRef.current.description;
               },
             },
             '<',
@@ -298,7 +316,6 @@ export const HeroSection = memo(function HeroSection() {
           '>-0.06',
         );
 
-        // Ambient scroll dot pulse after launch completes
         if (scrollDotEl) {
           gsap.to(scrollDotEl, {
             y: 7,
@@ -380,12 +397,9 @@ export const HeroSection = memo(function HeroSection() {
           </div>
         </div>
 
-        {/* Cinematic readability & seamless edge vignettes */}
         <div className="hero-stage__vignette-top" />
         <div className="hero-stage__vignette-left" />
         <div className="hero-stage__vignette-bottom" />
-
-        {/* Stage 1 dark-to-light reveal curtain */}
         <div ref={curtainRef} className="hero-stage__curtain" />
       </div>
 
@@ -393,16 +407,16 @@ export const HeroSection = memo(function HeroSection() {
       <div className="hero__shell">
         <div className="hero__main">
           <div ref={contentScrollRef} className="hero__editorial">
-            <p className="hero__eyebrow" aria-label={EYEBROW_TEXT}>
+            <p className="hero__eyebrow" aria-label={heroCopy.eyebrow}>
               <span
                 ref={eyebrowLineRef}
                 className="hero__eyebrow-line"
                 aria-hidden="true"
               />
               <span className="hero__type-slot" aria-hidden="true">
-                <span className="hero__type-ghost">{EYEBROW_TEXT}</span>
+                <span className="hero__type-ghost">{heroCopy.eyebrow}</span>
                 <span ref={eyebrowLiveRef} className="hero__type-live">
-                  {EYEBROW_TEXT}
+                  {heroCopy.eyebrow}
                 </span>
               </span>
             </p>
@@ -410,11 +424,11 @@ export const HeroSection = memo(function HeroSection() {
             <h1
               id="hero-heading"
               className="hero__title"
-              aria-label="LIGHTER. FASTER. MORE EXHILARATING."
+              aria-label={heroCopy.titleAria}
             >
-              {TITLE_LINES.map((line) => (
+              {heroCopy.titleLines.map((line) => (
                 <span
-                  key={line.text}
+                  key={`${language}-${line.text}`}
                   className={`hero__title-line${
                     line.accent ? ' hero__title-line--accent' : ''
                   }`}
@@ -422,12 +436,15 @@ export const HeroSection = memo(function HeroSection() {
                 >
                   {Array.from(line.text).map((ch, idx) =>
                     ch === ' ' ? (
-                      <span key={`${line.text}-${idx}`} className="hero__char-space">
+                      <span
+                        key={`${language}-${line.text}-${idx}`}
+                        className="hero__char-space"
+                      >
                         {' '}
                       </span>
                     ) : (
                       <span
-                        key={`${line.text}-${idx}`}
+                        key={`${language}-${line.text}-${idx}`}
                         className="hero__char-slot"
                       >
                         <span className="hero__char-ghost">{ch}</span>
@@ -441,11 +458,14 @@ export const HeroSection = memo(function HeroSection() {
               ))}
             </h1>
 
-            <p className="hero__description" aria-label={DESCRIPTION_TEXT}>
-              <span className="hero__type-slot hero__type-slot--block" aria-hidden="true">
-                <span className="hero__type-ghost">{DESCRIPTION_TEXT}</span>
+            <p className="hero__description" aria-label={heroCopy.description}>
+              <span
+                className="hero__type-slot hero__type-slot--block"
+                aria-hidden="true"
+              >
+                <span className="hero__type-ghost">{heroCopy.description}</span>
                 <span className="hero__type-live">
-                  <span ref={descriptionLiveRef}>{DESCRIPTION_TEXT}</span>
+                  <span ref={descriptionLiveRef}>{heroCopy.description}</span>
                   <span ref={descriptionCaretRef} className="hero__caret" />
                 </span>
               </span>
@@ -453,7 +473,7 @@ export const HeroSection = memo(function HeroSection() {
 
             <div ref={ctaWrapRef} className="hero__cta-wrap">
               <a href="#diseno" className="pill-cta hero__cta">
-                Descubrir el 750S
+                {heroCopy.cta}
               </a>
             </div>
           </div>
@@ -466,13 +486,15 @@ export const HeroSection = memo(function HeroSection() {
               <span className="hero-scroll-cue__mouse">
                 <span ref={scrollDotRef} className="hero-scroll-cue__dot" />
               </span>
-              <span className="hero-scroll-cue__label">Scroll</span>
+              <span className="hero-scroll-cue__label">
+                {heroCopy.scrollLabel}
+              </span>
             </div>
           </div>
 
-          <dl className="hero-metrics" aria-label="Especificaciones principales">
-            {HERO_METRICS.map((metric) => (
-              <div key={metric.label} className="hero-metric hero-feature-item">
+          <dl className="hero-metrics" aria-label={heroCopy.metricsAria}>
+            {heroCopy.metrics.map((metric) => (
+              <div key={metric.value} className="hero-metric hero-feature-item">
                 <dt className="hero-metric__label">{metric.label}</dt>
                 <dd className="hero-metric__value">
                   <span className="hero-metric__number">{metric.value}</span>

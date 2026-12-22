@@ -23,9 +23,9 @@
 
 .finale-stage__bleed {
   position: absolute;
-  inset: -5%;
-  width: 110%;
-  height: 110%;
+  inset: -6%;
+  width: 112%;
+  height: 112%;
 }
 
 .finale-layer,

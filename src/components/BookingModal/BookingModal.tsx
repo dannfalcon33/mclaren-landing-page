@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, type FormEvent } from 'react';
+import { useLanguage } from '../../i18n/languageContext';
 import type {
   BookingConfirmation,
   BookingMode,
@@ -27,24 +28,6 @@ const CLOSE_ICON = (
   </svg>
 );
 
-const SHOWROOMS = [
-  'McLaren Madrid',
-  'McLaren Barcelona',
-  'McLaren Miami',
-  'McLaren Ciudad de México',
-  'McLaren Londres',
-] as const;
-
-const TIME_SLOTS = [
-  'Mañana (10:00 – 13:00)',
-  'Tarde (15:00 – 19:00)',
-] as const;
-
-const VARIANTS = [
-  'McLaren 750S Coupé',
-  'McLaren 750S Spider',
-] as const;
-
 function getTodayIsoDate() {
   const now = new Date();
   const y = now.getFullYear();
@@ -68,23 +51,18 @@ export const BookingModal = memo(function BookingModal({
   onClose,
   onSubmitSuccess,
 }: BookingModalProps) {
+  const { language, t } = useLanguage();
+  const copy = t.booking;
+
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const savedScrollYRef = useRef<number | null>(null);
   const minDate = getTodayIsoDate();
 
   const isAppointment = mode === 'appointment';
-  const eyebrow = isAppointment ? 'CONCESIONARIO OFICIAL' : 'McLAREN 750S';
-  const title = isAppointment
-    ? 'Agendar cita con un agente'
-    : 'Solicitar prueba de manejo';
-  const subtitle = isAppointment
-    ? 'Completa tus datos para coordinar una visita privada y asesoría personalizada.'
-    : 'Completa tus datos para reservar tu experiencia al volante del McLaren 750S.';
-  const submitLabel = isAppointment
-    ? 'Confirmar cita'
-    : 'Solicitar Prueba de Manejo';
+  const activeCopy = isAppointment ? copy.appointment : copy.testDrive;
 
-  // Open / close native dialog and always wipe form inputs
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -92,7 +70,13 @@ export const BookingModal = memo(function BookingModal({
     if (mode !== null) {
       formRef.current?.reset();
       if (!dialog.open) {
+        const currentY = window.scrollY;
+        savedScrollYRef.current = currentY;
         dialog.showModal();
+        closeBtnRef.current?.focus({ preventScroll: true });
+        if (window.scrollY !== currentY) {
+          window.scrollTo({ top: currentY, behavior: 'auto' });
+        }
       }
     } else {
       formRef.current?.reset();
@@ -102,7 +86,6 @@ export const BookingModal = memo(function BookingModal({
     }
   }, [mode]);
 
-  // Wipe form inputs on bfcache pagehide / unmount so nothing persists in browser memory
   useEffect(() => {
     const wipeForm = () => {
       formRef.current?.reset();
@@ -122,7 +105,14 @@ export const BookingModal = memo(function BookingModal({
     const handleNativeClose = () => {
       dialog.returnValue = '';
       formRef.current?.reset();
+      const restoreY = savedScrollYRef.current;
+      savedScrollYRef.current = null;
       onClose();
+      if (restoreY !== null && window.scrollY !== restoreY) {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: restoreY, behavior: 'auto' });
+        });
+      }
     };
 
     dialog.addEventListener('close', handleNativeClose);
@@ -169,12 +159,11 @@ export const BookingModal = memo(function BookingModal({
     if (!mode) return;
 
     const data = new FormData(event.currentTarget);
-    // Keep only non-sensitive summary fields in ephemeral memory; discard email, phone & notes
     const name = sanitizeDisplayName(String(data.get('name') ?? ''));
     const date = String(data.get('date') ?? '').trim();
     const detail = isAppointment
-      ? `${String(data.get('showroom') ?? SHOWROOMS[0])} · ${String(data.get('timeSlot') ?? TIME_SLOTS[0])}`
-      : String(data.get('variant') ?? VARIANTS[0]);
+      ? `${String(data.get('showroom') ?? copy.showrooms[0])} · ${String(data.get('timeSlot') ?? copy.timeSlots[0])}`
+      : String(data.get('variant') ?? copy.variants[0]);
 
     const confirmation: BookingConfirmation = {
       mode,
@@ -196,24 +185,52 @@ export const BookingModal = memo(function BookingModal({
       aria-labelledby="booking-modal-title"
       {...({ closedby: 'any' } as Record<string, string>)}
     >
+      {/* Centered McLaren Emblem Glassmorphism Watermark */}
+      <div className="booking-modal__bg-emblem" aria-hidden="true">
+        <svg
+          className="booking-modal__bg-svg"
+          viewBox="18.8 9.9 5.5 3.3"
+          fill="none"
+        >
+          <defs>
+            <linearGradient
+              id="booking-modal-papaya"
+              x1="0"
+              y1="1"
+              x2="1"
+              y2="0"
+            >
+              <stop offset="0%" stopColor="#FF6A00" />
+              <stop offset="55%" stopColor="#FF8E3C" />
+              <stop offset="100%" stopColor="#FFB067" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M19.062 11.713c3.305-2.139 7.748-2.208 2.564 1.248l.082-.11c1.467-2.016-1.522-1.563-2.578-1.166l-.068.028z"
+            fill="url(#booking-modal-papaya)"
+          />
+        </svg>
+      </div>
+
       <div className="booking-modal__surface">
         <div className="booking-modal__header">
           <div>
             <p className="booking-modal__eyebrow">
-              <span>{eyebrow}</span>
+              <span>{activeCopy.eyebrow}</span>
               <span className="booking-modal__eyebrow-line" aria-hidden="true" />
             </p>
             <h1 id="booking-modal-title" className="booking-modal__title">
-              {title}
+              {activeCopy.title}
             </h1>
-            <p className="booking-modal__subtitle">{subtitle}</p>
+            <p className="booking-modal__subtitle">{activeCopy.subtitle}</p>
           </div>
 
           <button
+            ref={closeBtnRef}
             type="button"
             className="booking-modal__close"
             onClick={onClose}
-            aria-label="Cerrar formulario"
+            aria-label={copy.closeAria}
           >
             {CLOSE_ICON}
           </button>
@@ -221,7 +238,7 @@ export const BookingModal = memo(function BookingModal({
 
         <form
           ref={formRef}
-          key={mode ?? 'closed'}
+          key={`${language}-${mode ?? 'closed'}`}
           className="booking-form"
           autoComplete="off"
           data-lpignore="true"
@@ -230,7 +247,7 @@ export const BookingModal = memo(function BookingModal({
         >
           <div className="booking-form__grid">
             <label className="booking-field booking-field--full">
-              <span className="booking-field__label">Nombre completo</span>
+              <span className="booking-field__label">{copy.fields.name}</span>
               <input
                 type="text"
                 name="name"
@@ -239,13 +256,13 @@ export const BookingModal = memo(function BookingModal({
                 autoComplete="off"
                 data-lpignore="true"
                 data-form-type="other"
-                placeholder="Ej. Carlos Mendoza"
+                placeholder={copy.fields.namePlaceholder}
                 className="booking-field__input"
               />
             </label>
 
             <label className="booking-field">
-              <span className="booking-field__label">Correo electrónico</span>
+              <span className="booking-field__label">{copy.fields.email}</span>
               <input
                 type="email"
                 name="email"
@@ -254,13 +271,13 @@ export const BookingModal = memo(function BookingModal({
                 autoComplete="off"
                 data-lpignore="true"
                 data-form-type="other"
-                placeholder="carlos@ejemplo.com"
+                placeholder={copy.fields.emailPlaceholder}
                 className="booking-field__input"
               />
             </label>
 
             <label className="booking-field">
-              <span className="booking-field__label">Teléfono</span>
+              <span className="booking-field__label">{copy.fields.phone}</span>
               <input
                 type="tel"
                 name="phone"
@@ -269,7 +286,7 @@ export const BookingModal = memo(function BookingModal({
                 autoComplete="off"
                 data-lpignore="true"
                 data-form-type="other"
-                placeholder="+34 600 000 000"
+                placeholder={copy.fields.phonePlaceholder}
                 className="booking-field__input"
               />
             </label>
@@ -277,14 +294,16 @@ export const BookingModal = memo(function BookingModal({
             {isAppointment ? (
               <>
                 <label className="booking-field">
-                  <span className="booking-field__label">Concesionario</span>
+                  <span className="booking-field__label">
+                    {copy.fields.showroom}
+                  </span>
                   <select
                     name="showroom"
-                    defaultValue={SHOWROOMS[0]}
+                    defaultValue={copy.showrooms[0]}
                     autoComplete="off"
                     className="booking-field__input booking-field__select"
                   >
-                    {SHOWROOMS.map((item) => (
+                    {copy.showrooms.map((item) => (
                       <option key={item} value={item}>
                         {item}
                       </option>
@@ -293,14 +312,16 @@ export const BookingModal = memo(function BookingModal({
                 </label>
 
                 <label className="booking-field">
-                  <span className="booking-field__label">Horario preferido</span>
+                  <span className="booking-field__label">
+                    {copy.fields.timeSlot}
+                  </span>
                   <select
                     name="timeSlot"
-                    defaultValue={TIME_SLOTS[0]}
+                    defaultValue={copy.timeSlots[0]}
                     autoComplete="off"
                     className="booking-field__input booking-field__select"
                   >
-                    {TIME_SLOTS.map((slot) => (
+                    {copy.timeSlots.map((slot) => (
                       <option key={slot} value={slot}>
                         {slot}
                       </option>
@@ -309,7 +330,9 @@ export const BookingModal = memo(function BookingModal({
                 </label>
 
                 <label className="booking-field booking-field--full">
-                  <span className="booking-field__label">Fecha preferida</span>
+                  <span className="booking-field__label">
+                    {copy.fields.date}
+                  </span>
                   <input
                     type="date"
                     name="date"
@@ -322,7 +345,7 @@ export const BookingModal = memo(function BookingModal({
 
                 <label className="booking-field booking-field--full">
                   <span className="booking-field__label">
-                    Comentarios adicionales (opcional)
+                    {copy.fields.notes}
                   </span>
                   <textarea
                     name="notes"
@@ -330,7 +353,7 @@ export const BookingModal = memo(function BookingModal({
                     maxLength={300}
                     autoComplete="off"
                     data-lpignore="true"
-                    placeholder="Preferencias de acabado, financiación o preguntas para el agente..."
+                    placeholder={copy.fields.notesPlaceholder}
                     className="booking-field__input booking-field__textarea"
                   />
                 </label>
@@ -338,14 +361,16 @@ export const BookingModal = memo(function BookingModal({
             ) : (
               <>
                 <label className="booking-field">
-                  <span className="booking-field__label">Modelo preferido</span>
+                  <span className="booking-field__label">
+                    {copy.fields.variant}
+                  </span>
                   <select
                     name="variant"
-                    defaultValue={VARIANTS[0]}
+                    defaultValue={copy.variants[0]}
                     autoComplete="off"
                     className="booking-field__input booking-field__select"
                   >
-                    {VARIANTS.map((variant) => (
+                    {copy.variants.map((variant) => (
                       <option key={variant} value={variant}>
                         {variant}
                       </option>
@@ -354,7 +379,9 @@ export const BookingModal = memo(function BookingModal({
                 </label>
 
                 <label className="booking-field">
-                  <span className="booking-field__label">Fecha preferida</span>
+                  <span className="booking-field__label">
+                    {copy.fields.date}
+                  </span>
                   <input
                     type="date"
                     name="date"
@@ -373,8 +400,7 @@ export const BookingModal = memo(function BookingModal({
                     className="booking-check__box"
                   />
                   <span className="booking-check__text">
-                    Confirmo contar con licencia de conducir vigente para la
-                    prueba de manejo.
+                    {copy.fields.license}
                   </span>
                 </label>
               </>
@@ -382,11 +408,9 @@ export const BookingModal = memo(function BookingModal({
           </div>
 
           <div className="booking-form__footer">
-            <p className="booking-form__note">
-              Demostración de portafolio — no se guardan ni envían datos reales.
-            </p>
+            <p className="booking-form__note">{copy.note}</p>
             <button type="submit" className="pill-cta booking-form__submit">
-              {submitLabel}
+              {activeCopy.submit}
             </button>
           </div>
         </form>

@@ -1,6 +1,8 @@
-import { memo, type MouseEvent } from 'react';
+import { memo, type ChangeEvent, type MouseEvent } from 'react';
 import { McLarenLogo } from '../McLarenLogo/McLarenLogo';
-import { SITE_NAV_ITEMS, type LegalDocType } from '../../data/navigation';
+import { useLanguage } from '../../i18n/languageContext';
+import type { Language } from '../../i18n/translations';
+import type { LegalDocType } from '../../data/navigation';
 import './Footer.css';
 
 interface FooterProps {
@@ -89,6 +91,8 @@ export const Footer = memo(function Footer({
   onOpenLegal,
   onNavigateSection,
 }: FooterProps) {
+  const { language, setLanguage, t } = useLanguage();
+
   const handleSectionLink = (
     event: MouseEvent<HTMLAnchorElement>,
     href: string,
@@ -97,6 +101,11 @@ export const Footer = memo(function Footer({
       event.preventDefault();
       onNavigateSection(href);
     }
+  };
+
+  const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    const next = event.target.value === 'en' ? 'en' : 'es';
+    setLanguage(next as Language);
   };
 
   return (
@@ -111,16 +120,16 @@ export const Footer = memo(function Footer({
           <a
             href="#hero"
             className="footer__brand footer-reveal-item"
-            aria-label="McLaren — Volver al inicio"
+            aria-label={t.footer.brandAria}
             onClick={(e) => handleSectionLink(e, '#hero')}
           >
             <McLarenLogo className="footer__logo-svg" />
           </a>
 
-          <nav className="footer__nav" aria-label="Navegación del pie de página">
+          <nav className="footer__nav" aria-label={t.footer.navAria}>
             <ul className="footer__nav-list">
-              {SITE_NAV_ITEMS.map((link) => (
-                <li key={link.label} className="footer-reveal-item">
+              {t.nav.items.map((link) => (
+                <li key={link.href} className="footer-reveal-item">
                   <a
                     href={link.href}
                     className="footer__nav-link"
@@ -135,14 +144,14 @@ export const Footer = memo(function Footer({
 
           <div
             className="footer__social footer-reveal-item"
-            aria-label="Redes oficiales"
+            aria-label={t.footer.socialAria}
           >
             <a
               href="https://www.youtube.com/@McLarenAutomotive"
               target="_blank"
               rel="noopener noreferrer"
               className="footer__social-link footer__social-link--accent"
-              aria-label="YouTube de McLaren"
+              aria-label="YouTube McLaren"
             >
               {YOUTUBE_ICON}
             </a>
@@ -151,7 +160,7 @@ export const Footer = memo(function Footer({
               target="_blank"
               rel="noopener noreferrer"
               className="footer__social-link"
-              aria-label="Instagram de McLaren"
+              aria-label="Instagram McLaren"
             >
               {INSTAGRAM_ICON}
             </a>
@@ -160,7 +169,7 @@ export const Footer = memo(function Footer({
               target="_blank"
               rel="noopener noreferrer"
               className="footer__social-link"
-              aria-label="X de McLaren"
+              aria-label="X McLaren"
             >
               {X_ICON}
             </a>
@@ -169,7 +178,7 @@ export const Footer = memo(function Footer({
               target="_blank"
               rel="noopener noreferrer"
               className="footer__social-link"
-              aria-label="Sitio web oficial de McLaren"
+              aria-label="McLaren Official Website"
             >
               {GLOBE_ICON}
             </a>
@@ -180,8 +189,7 @@ export const Footer = memo(function Footer({
 
         <div className="footer__bottom">
           <p className="footer__copyright footer-reveal-item">
-            © 2026 McLaren 750S — Proyecto de portafolio (no afiliado a McLaren
-            Automotive).
+            {t.footer.copyright}
           </p>
 
           <div className="footer__legal-group footer-reveal-item">
@@ -194,7 +202,7 @@ export const Footer = memo(function Footer({
                   onOpenLegal('terminos');
                 }}
               >
-                Términos y Condiciones
+                {t.footer.terms}
               </a>
               <span className="footer__legal-sep" aria-hidden="true">
                 |
@@ -207,14 +215,22 @@ export const Footer = memo(function Footer({
                   onOpenLegal('privacidad');
                 }}
               >
-                Política de Privacidad
+                {t.footer.privacy}
               </a>
             </div>
 
-            <span className="footer__lang" aria-label="Idioma actual: Español">
-              <span>ES</span>
+            <label className="footer__lang-wrap">
+              <select
+                className="footer__lang-select"
+                value={language}
+                onChange={handleLanguageChange}
+                aria-label={t.footer.languageAria}
+              >
+                <option value="es">ES</option>
+                <option value="en">EN</option>
+              </select>
               {CHEVRON_DOWN}
-            </span>
+            </label>
           </div>
         </div>
       </div>

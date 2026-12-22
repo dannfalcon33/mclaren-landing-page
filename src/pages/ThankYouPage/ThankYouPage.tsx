@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import { gsap, useGSAP } from '../../lib/gsap';
 import { Navbar } from '../../components/Navbar/Navbar';
 import { Footer } from '../../components/Footer/Footer';
+import { useLanguage } from '../../i18n/languageContext';
 import type {
   BookingConfirmation,
   LegalDocType,
@@ -19,6 +20,8 @@ export const ThankYouPage = memo(function ThankYouPage({
   onNavigateSection,
   onOpenLegal,
 }: ThankYouPageProps) {
+  const { t } = useLanguage();
+  const copy = t.thankYou;
   const stageRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -61,19 +64,19 @@ export const ThankYouPage = memo(function ThankYouPage({
   const isAppointment = confirmation?.mode === 'appointment';
   const eyebrow = confirmation
     ? isAppointment
-      ? 'CITA CON ESPECIALISTA'
-      : 'PRUEBA DE MANEJO 750S'
-    : 'SOLICITUD RECIBIDA';
+      ? copy.appointmentEyebrow
+      : copy.testDriveEyebrow
+    : copy.defaultEyebrow;
 
   const heading = confirmation?.name
-    ? `Gracias, ${confirmation.name}.`
-    : 'Gracias por tu solicitud.';
+    ? copy.headingWithName(confirmation.name)
+    : copy.defaultHeading;
 
   const description = confirmation
     ? isAppointment
-      ? 'Tu cita con un agente especialista ha sido registrada. Nuestro equipo se pondrá en contacto contigo para confirmar tu visita privada.'
-      : 'Tu solicitud de prueba de manejo para el McLaren 750S ha sido registrada. Un asesor coordinará contigo los detalles de la experiencia.'
-    : 'Hemos recibido tu solicitud correctamente. Nuestro equipo se pondrá en contacto contigo a la brevedad.';
+      ? copy.appointmentDescription
+      : copy.testDriveDescription
+    : copy.defaultDescription;
 
   return (
     <div className="thankyou-page">
@@ -84,13 +87,11 @@ export const ThankYouPage = memo(function ThankYouPage({
       />
 
       <main ref={stageRef} className="thankyou">
-        {/* Multi-Layer Pure Black Depth Background + Centered Papaya Orange McLaren Emblem */}
         <div className="thankyou-bg" aria-hidden="true">
           <div className="thankyou-bg__base" />
           <div className="thankyou-bg__planes" />
           <div className="thankyou-bg__halo" />
 
-          {/* Centered Iconic McLaren Speedmark Emblem in Papaya Orange */}
           <div className="thankyou-emblem">
             <svg
               className="thankyou-emblem__svg"
@@ -132,16 +133,18 @@ export const ThankYouPage = memo(function ThankYouPage({
           {confirmation ? (
             <dl className="thankyou__summary thankyou-reveal">
               <div className="thankyou__summary-item">
-                <dt>Referencia</dt>
+                <dt>{copy.referenceLabel}</dt>
                 <dd>{confirmation.reference}</dd>
               </div>
               <div className="thankyou__summary-item">
-                <dt>{isAppointment ? 'Concesionario' : 'Vehículo'}</dt>
+                <dt>
+                  {isAppointment ? copy.showroomLabel : copy.vehicleLabel}
+                </dt>
                 <dd>{confirmation.detail}</dd>
               </div>
               {confirmation.date ? (
                 <div className="thankyou__summary-item">
-                  <dt>Fecha solicitada</dt>
+                  <dt>{copy.dateLabel}</dt>
                   <dd>{confirmation.date}</dd>
                 </div>
               ) : null}
@@ -154,13 +157,12 @@ export const ThankYouPage = memo(function ThankYouPage({
               className="pill-cta thankyou__cta"
               onClick={() => onNavigateSection('#hero')}
             >
-              Volver al inicio
+              {copy.backHome}
             </button>
           </div>
 
           <p className="thankyou__disclaimer thankyou-reveal">
-            Demostración de portafolio — no corresponde a una reserva comercial
-            oficial de McLaren Automotive.
+            {copy.disclaimer}
           </p>
         </div>
       </main>
