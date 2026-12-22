@@ -1,0 +1,36 @@
+:root {
+  /* Core Palette — McLaren Dark/Luxury Editorial */
+  --color-obsidian: #070606;
+  --color-carbon: #0f0d0c;
+  --color-surface: rgba(12, 10, 9, 0.42);
+  --color-papaya: #ff6a00;
+  --color-papaya-bright: #ff7f1f;
+  --color-ember: #b84200;
+  --color-ivory: #f5f3f0;
+  --color-ivory-muted: rgba(245, 243, 240, 0.74);
+  --color-ivory-subtle: rgba(245, 243, 240, 0.56);
+  --color-hairline: rgba(255, 255, 255, 0.22);
+  --color-hairline-strong: rgba(255, 255, 255, 0.42);
+
+  /* Typography */
+  --font-display: 'Sora', system-ui, -apple-system, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+  /* Fluid Type Scale */
+  --text-xs: clamp(0.7rem, 0.66rem + 0.18vw, 0.78rem);
+  --text-sm: clamp(0.8125rem, 0.78rem + 0.16vw, 0.875rem);
+  --text-base: clamp(0.9rem, 0.86rem + 0.22vw, 1rem);
+  --text-metric: clamp(1.375rem, 1.1rem + 1.15vw, 2rem);
+  --text-section: clamp(2rem, 1.35rem + 2.25vw, 3.25rem);
+  --text-hero: clamp(2.15rem, 1.4rem + 2.85vw, 3.65rem);
+
+  /* Layout & Spacing */
+  --container-max: 1440px;
+  --gutter-x: clamp(1.25rem, 4.5vw, 4.5rem);
+  --nav-height: clamp(4.5rem, 6vw, 5.75rem);
+
+  /* Radii & Motion */
+  --radius-pill: 9999px;
+  --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-ui: 220ms var(--ease-luxury);
+}

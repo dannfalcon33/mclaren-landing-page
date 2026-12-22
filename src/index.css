@@ -1,0 +1,111 @@
+@import './styles/tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+  background-color: var(--color-obsidian);
+  color: var(--color-ivory);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  background-color: var(--color-obsidian);
+  color: var(--color-ivory);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  overflow-x: clip;
+}
+
+#root {
+  width: 100%;
+  min-height: 100svh;
+}
+
+section[id] {
+  scroll-margin-top: 3.5rem;
+}
+
+#hero {
+  scroll-margin-top: 0;
+}
+
+img,
+video,
+svg {
+  display: block;
+}
+
+img,
+video {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+
+button,
+a {
+  color: inherit;
+  font: inherit;
+}
+
+a {
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-papaya-bright);
+  outline-offset: 3px;
+}
+
+/* Shared editorial pill CTA */
+.pill-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 0.68rem 1.45rem;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--color-ivory);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-ui),
+    border-color var(--transition-ui),
+    box-shadow var(--transition-ui),
+    color var(--transition-ui);
+}
+
+.pill-cta:hover,
+.pill-cta:focus-visible {
+  color: #ffffff;
+  background: rgba(255, 106, 0, 0.16);
+  border-color: var(--color-papaya-bright);
+  box-shadow: 0 0 24px rgba(255, 106, 0, 0.28);
+  text-shadow: 0 0 12px rgba(255, 106, 0, 0.65);
+}
